@@ -1,0 +1,584 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caja Rápida - Fritanga y Mecato</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            text-align: center;
+            background: #FFF3E0;
+            padding: 20px;
+            margin: 0;
+        }
+        #juego {
+            max-width: 700px;
+            margin: auto;
+            background: #FFFFFF;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+        .logo {
+            width: 150px;
+            margin: 10px auto;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #D81B60;
+            font-size: 2em;
+            margin: 10px 0;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1);
+        }
+        #instruccion {
+            color: #555;
+            font-size: 1.2em;
+            margin-bottom: 20px;
+        }
+        #etapas {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .etapa-btn {
+            background: #4CAF50;
+            color: white;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            font-size: 1em;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        .etapa-btn:hover {
+            background: #45A049;
+        }
+        #pregunta {
+            font-size: 1.3em;
+            color: #333;
+            margin: 20px 0;
+            line-height: 1.5;
+        }
+        input {
+            padding: 12px;
+            font-size: 1.1em;
+            width: 150px;
+            border: 2px solid #FFB300;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            outline: none;
+        }
+        input:focus {
+            border-color: #FF5722;
+        }
+        button {
+            padding: 12px 24px;
+            font-size: 1em;
+            margin: 10px;
+            background: #FFB300;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        button:hover {
+            background: #FF5722;
+        }
+        #tiempo {
+            font-size: 1.4em;
+            color: #D81B60;
+            margin: 15px 0;
+        }
+        #resultado {
+            font-size: 1.2em;
+            margin: 15px 0;
+            line-height: 1.5;
+        }
+        #puntos, #ronda, #etapa {
+            font-weight: 600;
+            color: #333;
+        }
+        .emoji {
+            font-size: 1.5em;
+        }
+        #consolidado {
+            background: #E8F5E8;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 2px solid #4CAF50;
+            font-size: 1.1em;
+            line-height: 1.6;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        #avanzarBtn {
+            background: #4CAF50;
+            font-size: 1.1em;
+        }
+        #avanzarBtn:hover {
+            background: #45A049;
+        }
+        #reiniciarBtn {
+            background: #D81B60;
+        }
+        #reiniciarBtn:hover {
+            background: #B71C1C;
+        }
+        @media (max-width: 500px) {
+            #juego {
+                padding: 15px;
+            }
+            h1 {
+                font-size: 1.5em;
+            }
+            .logo {
+                width: 120px;
+            }
+            #pregunta {
+                font-size: 1.1em;
+            }
+            input {
+                width: 120px;
+            }
+            button, .etapa-btn {
+                padding: 10px;
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="juego">
+        <img src="https://i.ibb.co/tM4LVQ1j/1758166003061.png" alt="Logo Fritanga" class="logo">
+        <h1>🌮 Caja Rápida: ¡exitos colaborador! 🥤</h1>
+        <p id="instruccion">¡Entrena para ser el mejor en la caja! Elige una etapa o deja que fluya automáticamente.</p>
+        <div id="etapas">
+            <button class="etapa-btn" onclick="cambiarEtapa(1)">Etapa 1: Precios</button>
+            <button class="etapa-btn" onclick="cambiarEtapa(2)">Etapa 2: Sumas y Cambios</button>
+            <button class="etapa-btn" onclick="cambiarEtapa(3)">Etapa 3: Combos y Descuentos</button>
+            <button class="etapa-btn" onclick="cambiarEtapa(4)">Etapa 4: Dinámica Rápida</button>
+        </div>
+        <div id="pregunta"></div>
+        <input type="number" id="respuesta" placeholder="Tu cálculo" step="1">
+        <button id="verificarBtn" onclick="verificar()">Verificar</button>
+        <button id="siguienteBtn" onclick="nuevaRonda()">Siguiente</button>
+        <div id="tiempo"></div>
+        <div id="resultado"></div>
+        <div id="consolidado"></div>
+        <p>Etapa: <span id="etapa">1</span> | Puntos: <span id="puntos">0</span> | Ronda: <span id="ronda">1</span>/10</p>
+        <button id="reiniciarBtn" onclick="reiniciar()">Reiniciar Juego Completo</button>
+    </div>
+
+    <script>
+        // Listado de precios (tus productos reales - todos enteros)
+        const items = [
+            { nombre: 'Juanchis Caramelo', precio: 1800, emoji: '🍬' },
+            { nombre: 'Juanchis Salados', precio: 1300, emoji: '🍟' },
+            { nombre: 'Picadas (Económicas)', precio: 1500, emoji: '🥟' },
+            { nombre: 'Maduritos (Económicos)', precio: 1800, emoji: '🍌' },
+            { nombre: 'Cheesetris', precio: 2500, emoji: '🧀' },
+            { nombre: 'Choclitos', precio: 2000, emoji: '🌽' },
+            { nombre: 'Doritos', precio: 2500, emoji: '🍟' },
+            { nombre: 'Okaloka Fusión', precio: 1500, emoji: '🍬' },
+            { nombre: 'Polvos Malla', precio: 1000, emoji: '🍬' },
+            { nombre: 'Polvorosas', precio: 300, emoji: '🍪' },
+            { nombre: 'Tumix Surtido', precio: 200, emoji: '🍬' },
+            { nombre: 'Menta Helada (Surtida)', precio: 200, emoji: '❄️' },
+            { nombre: 'Menta Masticable', precio: 200, emoji: '🍃' },
+            { nombre: 'Chaos (Rojos)', precio: 200, emoji: '🍬' },
+            { nombre: 'Gusanos', precio: 100, emoji: '🐛' },
+            { nombre: 'BBB (2 rosados, 2 surtidos)', precio: 600, emoji: '🍬' },
+            { nombre: 'Capri', precio: 500, emoji: '🍬' },
+            { nombre: 'Brige (Chocolate/Fresa)', precio: 1500, emoji: '🍫' },
+            { nombre: 'Festival (Surtida)', precio: 2000, emoji: '🍬' },
+            { nombre: 'Chocobreak', precio: 500, emoji: '🍫' },
+            { nombre: 'Chocodisk', precio: 1800, emoji: '🍫' },
+            { nombre: 'Bianchis', precio: 200, emoji: '🍬' },
+            { nombre: 'BBB Salados', precio: 300, emoji: '🍟' },
+            { nombre: 'Juanchis Picantes', precio: 1600, emoji: '🌶️' },
+            { nombre: 'Max Combi', precio: 200, emoji: '🍬' },
+            { nombre: 'Candy Rach (Morado)', precio: 700, emoji: '🍬' },
+            { nombre: 'Empanadas', precio: 1300, emoji: '🌮' },
+            { nombre: 'Dedos', precio: 1200, emoji: '🍗' },
+            { nombre: 'Combo (Papa,Salchichon)', precio: 2000, emoji: '🥔🍗' },
+            { nombre: 'Papa Aborrajada', precio: 1000, emoji: '🥔' },
+            { nombre: 'Papa Rellena', precio: 2500, emoji: '🥔' },
+            { nombre: 'Colita', precio: 2000, emoji: '🥤' },
+            { nombre: 'Hamburguesa', precio: 4000, emoji: '🍔' },
+            { nombre: 'Perro', precio: 3500, emoji: '🌭' },
+            { nombre: 'Ojaldra', precio: 1000, emoji: '🥐' },
+            { nombre: 'Gaseosa Vaso', precio: 1000, emoji: '🥤' },
+            { nombre: 'Sitrica', precio: 500, emoji: '🍋' }
+        ];
+
+        // Combos adicionales
+        const combos = [
+            { nombre: 'Combo Papa y Salchichón', precio: 2000, emoji: '🥔🍗' },
+            { nombre: 'Combo Empanada y Gaseosa', precio: 2000, emoji: '🌮🥤' }
+        ];
+
+        // Denominaciones actualizadas (tus billetes y monedas - solo enteros)
+        const denominaciones = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100];
+
+        // Descuentos fijos posibles (en pesos, sin porcentajes)
+        const descuentosFijos = [100, 200, 300, 500];
+
+        let puntos = 0;
+        let ronda = 1;
+        let etapaActual = 1;
+        let tiempoInicio;
+        let tipoPregunta;
+        let respuestaCorrecta;
+        let preguntaDetalles = {};
+        let numCorrectas = 0;
+        let tiempoTotal = 0;
+        let numRondas = 0;
+        let modoAutomatico = true;
+        let currentSeed;
+        let tiempoAgotado = false;
+
+        // Generar semilla para variedad
+        function generarSemilla() {
+            let hoy = new Date();
+            let fechaStr = hoy.getFullYear() * 10000 + (hoy.getMonth() + 1) * 100 + hoy.getDate();
+            let contador = parseInt(localStorage.getItem('reinicioContador') || '0') + 1;
+            localStorage.setItem('reinicioContador', contador.toString());
+            currentSeed = fechaStr * 1000 + contador;
+            Math.seed = currentSeed;
+        }
+
+        // Random con seed
+        function randomSeeded() {
+            Math.seed = (Math.seed * 9301 + 49297) % 233280;
+            return Math.seed / 233280;
+        }
+
+        function customRandom() {
+            return randomSeeded();
+        }
+
+        function cambiarEtapa(etapa) {
+            etapaActual = etapa;
+            document.getElementById('etapa').innerHTML = etapa;
+            document.getElementById('instruccion').innerHTML = getInstruccionEtapa(etapa);
+            modoAutomatico = false;
+            reiniciarEtapa();
+        }
+
+        function getInstruccionEtapa(etapa) {
+            const instrucciones = {
+                1: 'Etapa 1: Memoriza precios. ¿Cuánto cuesta cada producto? (15 seg)',
+                2: 'Etapa 2: Simulación real de ventas - Calcula totales y cambios con pagos de niños (60 seg).',
+                3: 'Etapa 3: Combos y descuentos fijos en pesos (90 seg).',
+                4: 'Etapa 4: Dinámica rápida - múltiples clientes (15 seg).'
+            };
+            return instrucciones[etapa] || instrucciones[1];
+        }
+
+        function generarPregunta() {
+            tiempoAgotado = false;
+            let pregunta = '';
+            if (etapaActual === 1) { // Precios quiz
+                let idx = Math.floor(customRandom() * items.length);
+                let item = items[idx];
+                pregunta = `¿Cuánto cuesta ${item.emoji} ${item.nombre}?`;
+                respuestaCorrecta = item.precio;
+                preguntaDetalles = { tipo: 'precio', item };
+            } else if (etapaActual === 2) { // Simulación real de ventas
+                tipoPregunta = Math.floor(customRandom() * 2); // 0: suma total, 1: cambio
+                if (tipoPregunta === 0) {
+                    let numItems = Math.floor(customRandom() * 3) + 2; // 2-4 items
+                    let seleccionados = [];
+                    let total = 0;
+                    for (let i = 0; i < numItems; i++) {
+                        let idx = Math.floor(customRandom() * items.length);
+                        let item = items[idx];
+                        let cantidad = Math.floor(customRandom() * 3) + 1; // 1-3 unidades
+                        seleccionados.push(`${cantidad} ${item.emoji} ${item.nombre} ($${item.precio} c/u)`);
+                        total += cantidad * item.precio;
+                    }
+                    pregunta = `Un niño compra: ${seleccionados.join(' + ')}. ¿Cuál es el total a pagar?`;
+                    respuestaCorrecta = total;
+                    preguntaDetalles = { tipo: 'suma_real', total };
+                } else {
+                    let numItems = Math.floor(customRandom() * 3) + 2;
+                    let total = 0;
+                    for (let i = 0; i < numItems; i++) {
+                        let idx = Math.floor(customRandom() * items.length);
+                        let item = items[idx];
+                        let cantidad = Math.floor(customRandom() * 3) + 1;
+                        total += cantidad * item.precio;
+                    }
+                    let idxDenom = Math.floor(customRandom() * denominaciones.length);
+                    let pago = denominaciones[idxDenom];
+                    if (pago < total) {
+                        let validDenoms = denominaciones.filter(d => d >= total);
+                        if (validDenoms.length > 0) {
+                            pago = validDenoms[Math.floor(customRandom() * validDenoms.length)];
+                        } else {
+                            pago = denominaciones[0];
+                        }
+                    }
+                    pregunta = `El niño compra fritanga por total $${total}. Paga con un billete de $${pago}. ¿Cuánto cambio le das?`;
+                    respuestaCorrecta = pago - total;
+                    preguntaDetalles = { tipo: 'cambio_real', total, pago };
+                }
+            } else if (etapaActual === 3) { // Combos y descuentos fijos
+                tipoPregunta = Math.floor(customRandom() * 2); // 0: combo, 1: descuento fijo
+                if (tipoPregunta === 0) {
+                    let idxCombo = Math.floor(customRandom() * combos.length);
+                    let combo = combos[idxCombo];
+                    let cantidad = Math.floor(customRandom() * 2) + 1;
+                    let total = cantidad * combo.precio;
+                    let idxDenom = Math.floor(customRandom() * denominaciones.length);
+                    let pago = denominaciones[idxDenom];
+                    if (pago < total) {
+                        let validDenoms = denominaciones.filter(d => d >= total);
+                        if (validDenoms.length > 0) {
+                            pago = validDenoms[Math.floor(customRandom() * validDenoms.length)];
+                        } else {
+                            pago = denominaciones[0];
+                        }
+                    }
+                    pregunta = `Un niño pide ${cantidad} ${combo.nombre} (${combo.emoji}, $${combo.precio} c/u). Total: $${total}. Paga con $${pago}. ¿Cambio?`;
+                    respuestaCorrecta = pago - total;
+                    preguntaDetalles = { tipo: 'combo', total, pago };
+                } else {
+                    let idxItem = Math.floor(customRandom() * items.length);
+                    let item = items[idxItem];
+                    let cantidad = Math.floor(customRandom() * 3) + 1;
+                    let descuentoFijo = descuentosFijos[Math.floor(customRandom() * descuentosFijos.length)];
+                    if (item.precio - descuentoFijo < 100) {
+                        descuentoFijo = Math.min(...descuentosFijos.filter(d => item.precio - d >= 100));
+                    }
+                    let total = cantidad * (item.precio - descuentoFijo);
+                    pregunta = `${cantidad} ${item.emoji} ${item.nombre} a $${item.precio} c/u, descuento de $${descuentoFijo} por unidad. ¿Total?`;
+                    respuestaCorrecta = total;
+                    preguntaDetalles = { tipo: 'descuento_fijo', total, descuentoFijo };
+                }
+            } else if (etapaActual === 4) { // Dinámica rápida
+                let numItems = Math.floor(customRandom() * 4) + 1;
+                let seleccionados = [];
+                let total = 0;
+                for (let i = 0; i < numItems; i++) {
+                    let idx = Math.floor(customRandom() * items.length);
+                    let item = items[idx];
+                    let cantidad = Math.floor(customRandom() * 2) + 1;
+                    seleccionados.push(`${cantidad} ${item.emoji} ${item.nombre} $${item.precio}`);
+                    total += cantidad * item.precio;
+                }
+                let idxDenom = Math.floor(customRandom() * denominaciones.length);
+                let pago = denominaciones[idxDenom];
+                if (pago < total) {
+                    let validDenoms = denominaciones.filter(d => d >= total);
+                    if (validDenoms.length > 0) {
+                        pago = validDenoms[Math.floor(customRandom() * validDenoms.length)];
+                    } else {
+                        pago = denominaciones[0];
+                    }
+                }
+                pregunta = `¡Hora pico! Niño compra: ${seleccionados.join(', ')}. Total $${total}. Paga $${pago}. ¿Cambio rápido?`;
+                respuestaCorrecta = pago - total;
+                preguntaDetalles = { tipo: 'rapido', total, pago };
+            }
+
+            document.getElementById('pregunta').innerHTML = pregunta;
+            document.getElementById('respuesta').value = '';
+            tiempoInicio = Date.now();
+            actualizarTiempo();
+            clearInterval(window.tiempoInterval);
+            window.tiempoInterval = setInterval(actualizarTiempo, 1000);
+        }
+
+        function calcularCambio(cambio) {
+            let resultado = [];
+            let restante = cambio;
+            for (let denom of denominaciones) {
+                let cantidad = Math.floor(restante / denom);
+                if (cantidad > 0) {
+                    resultado.push(`${cantidad} x $${denom}`);
+                    restante -= cantidad * denom;
+                }
+            }
+            if (restante > 0) resultado.push(`+ ${restante} (ajustar con monedas extra)`);
+            return resultado.join(', ');
+        }
+
+        function actualizarTiempo() {
+            if (tiempoInicio && !tiempoAgotado) {
+                let transcurrido = (Date.now() - tiempoInicio) / 1000;
+                let limite = etapaActual === 1 ? 15 : etapaActual === 2 ? 60 : etapaActual === 3 ? 90 : 15;
+                document.getElementById('tiempo').innerHTML = `⏱ Tiempo: ${transcurrido.toFixed(1)}s (Límite: ${limite}s)`;
+                if (transcurrido > limite) {
+                    tiempoAgotado = true;
+                    document.getElementById('resultado').innerHTML = '<span style="color:red;">¡Tiempo agotado! 😔 Ingresa tu respuesta.</span>';
+                    clearInterval(window.tiempoInterval);
+                }
+            }
+        }
+
+        function verificar() {
+            let respuesta = parseFloat(document.getElementById('respuesta').value);
+            let tiempo = (Date.now() - tiempoInicio) / 1000;
+            let limite = etapaActual === 1 ? 15 : etapaActual === 2 ? 60 : etapaActual === 3 ? 90 : 15;
+            let esCorrecto = Math.abs(respuesta - parseFloat(respuestaCorrecta)) < 1;
+            let mensaje = '';
+            if (esCorrecto) {
+                let puntosGanados;
+                if (tiempo < limite && !tiempoAgotado) {
+                    let bonus = Math.max(0, Math.floor((limite - tiempo) / 2)); // Bono por rapidez
+                    puntosGanados = 10 + bonus;
+                    mensaje = `<span style="color:green;">¡Correcto! 🎉 +${puntosGanados} pts (en ${tiempo.toFixed(1)}s)</span>`;
+                } else {
+                    puntosGanados = 5; // Menos puntos si tiempo agotado
+                    mensaje = `<span style="color:green;">¡Correcto! 🎉 +${puntosGanados} pts (Tiempo agotado)</span>`;
+                }
+                puntos += puntosGanados;
+                numCorrectas++;
+                tiempoTotal += tiempo;
+            } else {
+                mensaje = `<span style="color:red;">Error. 😔 Correcto: $${respuestaCorrecta}</span>`;
+            }
+            if (preguntaDetalles.tipo && preguntaDetalles.tipo.includes('cambio')) {
+                let monedas = calcularCambio(respuestaCorrecta);
+                mensaje += `<br>${esCorrecto ? '✅' : '❌'} Cambio sugerido: ${monedas}`;
+            }
+            document.getElementById('resultado').innerHTML = mensaje;
+            document.getElementById('puntos').innerHTML = puntos;
+            numRondas++;
+            if (tiempoAgotado) {
+                clearInterval(window.tiempoInterval);
+            }
+        }
+
+        function mostrarConsolidado() {
+            let porcentaje = (numCorrectas / numRondas * 100).toFixed(1);
+            let tiempoPromedio = numRondas > 0 ? (tiempoTotal / numRondas).toFixed(1) : 0;
+            let maxPuntos = 150;
+            let mensaje = `
+                <div id="consolidado">
+                    <strong>📊 CONSOLIDADO ETAPA ${etapaActual}:</strong><br><br>
+                    • Puntos totales: ${puntos}/${maxPuntos} (${(puntos / maxPuntos * 100).toFixed(1)}%)<br>
+                    • Respuestas correctas: ${numCorrectas}/${numRondas} (${porcentaje}%)<br>
+                    • Tiempo promedio por respuesta: ${tiempoPromedio} segundos<br><br>
+                    ${puntos > 120 ? '🏆 ¡EXCELENTE! Eres un experto en la caja. 🌟' : puntos > 80 ? '👍 ¡BUEN TRABAJO! Sigue así. 💪' : '📈 ¡PRACTICA MÁS! Puedes mejorar. 😊'}<br><br>
+                    <em>Toma una captura para tu registro diario. ¡Guarda tu avance!</em>
+                </div>
+            `;
+            document.getElementById('consolidado').innerHTML = mensaje;
+            let siguienteBtn = document.getElementById('siguienteBtn');
+            siguienteBtn.innerHTML = `Avanzar a Etapa ${etapaActual + 1}`;
+            siguienteBtn.id = 'avanzarBtn';
+            siguienteBtn.onclick = function() { avanzarEtapa(); };
+        }
+
+        function avanzarEtapa() {
+            if (etapaActual < 4) {
+                etapaActual++;
+                document.getElementById('etapa').innerHTML = etapaActual;
+                document.getElementById('instruccion').innerHTML = getInstruccionEtapa(etapaActual);
+                reiniciarEtapa();
+            } else {
+                let mensajeFinal = `¡Juego completo terminado! Has dominado todas las etapas. Reinicia para un nuevo entrenamiento diario.`;
+                document.getElementById('instruccion').innerHTML = mensajeFinal;
+                document.getElementById('pregunta').innerHTML = '';
+                document.getElementById('tiempo').innerHTML = '';
+                clearInterval(window.tiempoInterval);
+                document.getElementById('siguienteBtn').style.display = 'none';
+            }
+        }
+
+        function nuevaRonda() {
+            if (ronda < 10) {
+                ronda++;
+                document.getElementById('ronda').innerHTML = ronda;
+                generarPregunta();
+                document.getElementById('resultado').innerHTML = '';
+                if (etapaActual === 4) tiempoInicio = Date.now();
+            } else {
+                mostrarConsolidado();
+                document.getElementById('pregunta').innerHTML = '';
+                document.getElementById('tiempo').innerHTML = '';
+                clearInterval(window.tiempoInterval);
+            }
+        }
+
+        function reiniciarEtapa() {
+            puntos = 0;
+            numCorrectas = 0;
+            tiempoTotal = 0;
+            numRondas = 0;
+            ronda = 1;
+            document.getElementById('puntos').innerHTML = 0;
+            document.getElementById('ronda').innerHTML = 1;
+            document.getElementById('consolidado').innerHTML = '';
+            let siguienteBtn = document.getElementById('siguienteBtn') || document.getElementById('avanzarBtn');
+            if (siguienteBtn) {
+                siguienteBtn.innerHTML = 'Siguiente';
+                siguienteBtn.id = 'siguienteBtn';
+                siguienteBtn.style.display = 'inline';
+                siguienteBtn.onclick = nuevaRonda;
+            }
+            generarPregunta();
+        }
+
+        function reiniciar() {
+            generarSemilla();
+            etapaActual = 1;
+            modoAutomatico = true;
+            document.getElementById('etapa').innerHTML = 1;
+            document.getElementById('instruccion').innerHTML = getInstruccionEtapa(1);
+            reiniciarEtapa();
+            document.getElementById('consolidado').innerHTML = '';
+            document.getElementById('siguienteBtn').style.display = 'inline';
+        }
+
+        // Iniciar en Etapa 1
+        reiniciar();
+    </script>
+</body>
+</html>
